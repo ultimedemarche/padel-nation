@@ -61,6 +61,9 @@ nothing saved (reload starts over). Brought back 2026-11-01 for testing while th
 - `PAY_METHOD`: a credit payment asks how it was paid, Cash or Payment link (no default). Saved as
   {method: "cash" | "link", cash}; cash goes into the drawer and the day's total; a payment link goes straight to the company account, so it
   only lowers the balance (not in TOTAL, not in the drawer, not mentioned in the report at all). Older payments only have `cash`.
+- `CARD_PAY` (on in the real app since 2026-11-27): third choice 💳 Card in that payment popup. Saved as
+  {method: "card", cash: false}: counts in `creditPaid()` (TOTAL, Final total/Paid, report row and "paid" line) like cash,
+  but not in the drawer or `days/<date>.cashIn`.
 New features go through the same path: `const X = TRYING` while testing in ?demo, `true` once approved. Consider Firestore rules making `logs`
 create-only, so nobody can delete them from outside the app).
 

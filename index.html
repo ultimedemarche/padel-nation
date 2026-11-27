@@ -959,6 +959,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       <h3 class="set-sec">How did they pay?</h3>
       <div class="split-n pay-how" id="payHow" role="group" aria-label="How they paid">
         <button type="button" data-how="cash" aria-pressed="false">💵 Cash</button>
+        <button type="button" data-how="card" aria-pressed="false" hidden>💳 Card</button>
         <button type="button" data-how="link" aria-pressed="false">🔗 Payment link</button>
       </div>
       <p class="set-help" id="payHowHelp">Cash goes into Cash in drawer and the day's total. A payment link goes straight to the company account: it only lowers what they owe.</p>
@@ -1042,6 +1043,9 @@ const PILLS = true;
 // Credit payments: choose how it was paid, Cash or Payment link (no default). Cash goes into the drawer;
 // a payment link doesn't. Stored as {method: "cash" | "link", cash}.
 const PAY_METHOD = true;
+// Card as a third way to pay credit back: counts in the day's total and the report like cash,
+// but it isn't cash, so it stays out of the drawer. Stored as {method: "card", cash: false}.
+const CARD_PAY = true;
 
 // ---- Past days are locked ----
 // Yesterday and earlier are read-only once the day is over; the owner PIN unlocks one day at a time.
@@ -2619,7 +2623,7 @@ function renderCredit() {
     const ul = mk("ul", "co-list num");
     for (const r of recs) {
       const li = mk("li", r.kind === "paid" ? "paid" : "took");
-      const what = r.kind === "paid" ? "Paid" + (r.method === "link" ? " · payment link" : r.cash ? " · cash" : "") : (r.items && r.items.length ? r.items.join(", ") : r.note || "On credit");
+      const what = r.kind === "paid" ? "Paid" + (r.method === "link" ? " · payment link" : r.method === "card" ? " · card" : r.cash ? " · cash" : "") : (r.items && r.items.length ? r.items.join(", ") : r.note || "On credit");
       const w = mk("span", "co-what", what);
       if (r.kind === "took" && r.note && r.items && r.items.length) w.append(mk("span", "co-note", " · " + r.note));
       li.append(mk("span", "co-time", shortDate(r.date)), w, mk("span", "co-amt", (r.kind === "paid" ? "−" : "+") + kd(r.amount)));
@@ -2751,6 +2755,8 @@ function renderPay() {
   $("payCashRow").hidden = PAY_METHOD;
   $("payHowRow").hidden = !PAY_METHOD;
   if (PAY_METHOD) {
+    $("payHow").querySelector('[data-how="card"]').hidden = !CARD_PAY;
+    if (CARD_PAY) $("payHowHelp").textContent = "Cash goes into Cash in drawer and the day's total. Card counts in the day's total but not the drawer. A payment link goes straight to the company account: it only lowers what they owe.";
     for (const b of $("payHow").querySelectorAll("button")) {
       const on = b.dataset.how === payMethod;
       b.classList.toggle("on", on);
@@ -2766,7 +2772,7 @@ async function savePay(ev) {
   const v = r3(parseFloat($("payAmt").value.trim().replace(",", ".")));
   if (!(v > 0)) { $("payErr").textContent = "Type the amount paid, like 5.000."; $("payAmt").focus(); return; }
   if (v > owes) { $("payErr").textContent = crName(payFor) + " only owes " + kd(owes) + " KD."; return; }
-  if (PAY_METHOD && !payMethod) { $("payErr").textContent = "Choose how they paid: Cash or Payment link."; return; }
+  if (PAY_METHOD && !payMethod) { $("payErr").textContent = "Choose how they paid: " + (CARD_PAY ? "Cash, Card or Payment link." : "Cash or Payment link."); return; }
   if (!canEditNow()) return;
   const id = payFor, cash = PAY_METHOD ? payMethod === "cash" : $("payCash").checked;
   const rec = { customer: id, kind: "paid", date: day, amount: v, cash, at: Date.now(), by: me() };
@@ -2775,7 +2781,7 @@ async function savePay(ev) {
     await db.collection("credit").add(rec);
     closePay();
     const left = r3(owes - v);
-    logAct("add", "Credit paid back by " + crName(id) + (rec.method === "link" ? " (payment link)" : cash ? " (cash)" : ""), v);
+    logAct("add", "Credit paid back by " + crName(id) + (rec.method === "link" ? " (payment link)" : rec.method === "card" ? " (card)" : cash ? " (cash)" : ""), v);
     toast(crName(id) + " paid " + kd(v) + " KD" + (left > 0 ? " · still owes " + kd(left) : " · all paid"));
   } catch (e) { handleWriteError(e); }
 }
